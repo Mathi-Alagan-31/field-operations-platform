@@ -1,0 +1,50 @@
+name: field_ops_mobile
+description: Field Ops agent app — tasks, 30s location pings, offline-first sync.
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.9.2
+
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # ── State management ──
+  flutter_bloc: ^8.1.6      # BLoC pattern: clean separation of UI and logic
+  equatable: ^2.0.5         # value-equality for states/events (rebuild only on real change)
+
+  # ── Networking ──
+  dio: ^5.7.0               # HTTP client with interceptors (we use one for auth + token refresh)
+
+  # ── Secure token storage ──
+  # Keychain (iOS) / Keystore (Android). NOT SharedPreferences — tokens are secrets.
+  flutter_secure_storage: ^9.2.2
+
+  # ── Offline queue (the differentiator) ──
+  drift: ^2.20.0            # typed SQLite ORM — ordered, atomic, transactional queue
+  sqlite3_flutter_libs: ^0.5.24
+  path_provider: ^2.1.4
+  path: ^1.9.0
+
+  # ── Connectivity + location ──
+  connectivity_plus: ^6.0.5 # detect online/offline transitions to trigger queue drain
+  geolocator: ^13.0.1       # GPS fixes
+  uuid: ^4.5.1              # client_id idempotency keys for pings
+
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  drift_dev: ^2.20.0        # codegen for drift (run: dart run build_runner build)
+  build_runner: ^2.4.12
+
+# For information on the generic Dart part of this file, see the
+# following page: https://dart.dev/tools/pub/pubspec
+
+# The following section is specific to Flutter packages.
+flutter:
+  uses-material-design: true

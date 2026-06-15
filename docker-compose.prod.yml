@@ -1,0 +1,69 @@
+# Production stack for a single EC2 instance.
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Differences from backend/docker-compose.yml (dev):
+#   - no source bind-mounts / --reload (immutable images)
+#   - nginx is the only published port (80); db/redis/api are internal
+#   - secrets come from .env.prod (NOT committed) via env_file
+#   - dashboard is built and served by nginx
+#
+# Run migrations once after first boot:
+#   docker compose -f docker-compose.prod.yml exec api alembic upgrade head
+#   docker compose -f docker-compose.prod.yml exec api python -m scripts.seed
+
+services:
+  db:
+    image: postgres:16-alpine
+    env_file: [.env.prod]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
+    env_file: [.env.prod]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  worker:
+    build: ./backend
+    command: celery -A app.workers.celery_app.celery_app worker --loglevel=info -Q reports
+    env_file: [.env.prod]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  nginx:
+    build:
+      context: .                          # repo root: needs both dashboard/ and deploy/
+      dockerfile: deploy/Dockerfile.dashboard
+    ports:
+      - "80:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:

@@ -1,0 +1,24 @@
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { font-family: system-ui, sans-serif; }
+
+.app { display: flex; flex-direction: column; height: 100%; }
+.bar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 16px; background: #1e293b; color: #f8fafc;
+}
+.bar .spacer { flex: 1; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.dot.on { background: #22c55e; }
+.dot.off { background: #ef4444; }
+.legend { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.map { flex: 1; }
+
+.login {
+  max-width: 320px; margin: 12vh auto; display: flex; flex-direction: column; gap: 10px;
+  padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px;
+}
+.login input { padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; }
+.login button { padding: 10px; border: 0; border-radius: 8px; background: #4f46e5; color: white; cursor: pointer; }
+.login .err { color: #ef4444; margin: 0; }

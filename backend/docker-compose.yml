@@ -1,0 +1,76 @@
+# Local dev stack. Brings up the entire backend with one command:
+#   docker compose up --build
+#
+# Five services that mirror production:
+#   db      - PostgreSQL 16
+#   redis   - cache + celery broker + pub/sub
+#   api     - FastAPI (uvicorn)
+#   worker  - Celery worker (async report generation)
+#   (nginx is added later in the AWS deploy compose file, not needed locally)
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: fieldops
+      POSTGRES_PASSWORD: fieldops
+      POSTGRES_DB: fieldops
+    ports:
+      - "5432:5432"            # exposed so you can connect with psql/DBeaver from host
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:               # api waits for this before starting
+      test: ["CMD-SHELL", "pg_isready -U fieldops"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    environment:
+      DATABASE_URL: postgresql+asyncpg://fieldops:fieldops@db:5432/fieldops
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+      JWT_SECRET: dev-only-secret-change-me
+      DEBUG: "true"
+    volumes:
+      - .:/code               # live-reload: host code mounted into container
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build: .
+    # -Q reports: this worker only consumes the "reports" queue.
+    command: celery -A app.workers.celery_app.celery_app worker --loglevel=info -Q reports
+    environment:
+      DATABASE_URL: postgresql+asyncpg://fieldops:fieldops@db:5432/fieldops
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+    volumes:
+      - .:/code
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata:
